@@ -1,0 +1,24 @@
+:root {
+  --bg: #0f172a;
+  --card: #1e293b;
+  --text: #f8fafc;
+  --lvl1: #1d4ed8;
+  --lvl2: #b45309;
+  --lvl3: #d97706;
+  --lvl4: #f59e0b;
+}
+body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+.container { max-width: 900px; margin: 0 auto; padding: 1.5rem; display: grid; gap: 1rem; }
+.topbar, .panel-actions, .actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.config, .lesson-box, .reader, .panel { background: var(--card); padding: 1rem; border-radius: 12px; display: grid; gap: .75rem; }
+input, textarea, select, button, .btn { padding: .6rem .8rem; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: var(--text); }
+button, .btn { cursor: pointer; }
+.reader { display: block; line-height: 2.1; font-size: 1.15rem; }
+.token { padding: .12rem .28rem; border-radius: 6px; cursor: pointer; }
+.lvl-1 { background: color-mix(in srgb, var(--lvl1) 45%, transparent); }
+.lvl-2 { background: color-mix(in srgb, var(--lvl2) 45%, transparent); }
+.lvl-3 { background: color-mix(in srgb, var(--lvl3) 45%, transparent); }
+.lvl-4 { background: color-mix(in srgb, var(--lvl4) 45%, transparent); }
+.lvl-5 { background: transparent; }
+.hidden { display: none; }
+.status { font-size: .9rem; opacity: .85; }
