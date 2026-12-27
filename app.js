@@ -5,6 +5,7 @@ const CFG_KEY = "lingqweb_sb_cfg_v1";
 let words = loadLocalWords();
 let lessonsCache = loadLocalLessons();
 let activeWord = null;
+let forceNewLesson = false;
 
 const el = (id) => document.getElementById(id);
 
@@ -165,8 +166,10 @@ async function saveCurrentLesson() {
   const content = (el("lessonText")?.value || "").trim();
   if (!content) return;
 
-  const currentId = el("lessonSelect")?.value || "";
+  const currentId = forceNewLesson ? "" : (el("lessonSelect")?.value || "");
   const id = currentId || `lesson_${Date.now()}`;
+  forceNewLesson = false;
+
   const payload = { id, title, content, audio_url: "" };
 
   const cfg = getConfig();
@@ -196,6 +199,7 @@ async function deleteSelectedLesson() {
   renderLessonSelect("");
   el("lessonTitle").value = "";
   el("lessonText").value = "";
+  el("reader").innerHTML = "";
 }
 
 el("saveCfgBtn").addEventListener("click", async () => {
@@ -216,18 +220,7 @@ el("saveWordBtn").addEventListener("click", async () => {
     updated_at: new Date().toISOString()
   });
 });
-el("newLessonBtn")?.addEventListener("click", () => {
-  forceNewLesson = true;
-  activeWord = null;
 
-  if (el("lessonSelect")) el("lessonSelect").value = "";
-  if (el("lessonTitle")) el("lessonTitle").value = "";
-  if (el("lessonText")) el("lessonText").value = "";
-  if (el("reader")) el("reader").innerHTML = "";
-  if (el("panel")) el("panel").classList.add("hidden");
-
-  el("lessonTitle")?.focus();
-});
 el("speakBtn").addEventListener("click", () => {
   if (!activeWord || !("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(activeWord);
@@ -236,6 +229,17 @@ el("speakBtn").addEventListener("click", () => {
 });
 
 el("renderBtn").addEventListener("click", () => renderReader(el("lessonText").value));
+
+el("newLessonBtn")?.addEventListener("click", () => {
+  forceNewLesson = true;
+  activeWord = null;
+  if (el("lessonSelect")) el("lessonSelect").value = "";
+  if (el("lessonTitle")) el("lessonTitle").value = "";
+  if (el("lessonText")) el("lessonText").value = "";
+  if (el("reader")) el("reader").innerHTML = "";
+  if (el("panel")) el("panel").classList.add("hidden");
+  el("lessonTitle")?.focus();
+});
 
 el("saveLessonBtn")?.addEventListener("click", () => {
   saveCurrentLesson().catch((e) => alert("Error al guardar lección: " + e.message));
@@ -246,6 +250,7 @@ el("deleteLessonBtn")?.addEventListener("click", () => {
 });
 
 el("lessonSelect")?.addEventListener("change", (e) => {
+  forceNewLesson = false;
   const found = lessonsCache.find((x) => x.id === e.target.value);
   if (!found) return;
   el("lessonTitle").value = found.title || "";
