@@ -19,14 +19,23 @@
       </div>
     </header>
 
-    <section class="config">
-      <input id="sbUrl" placeholder="Supabase URL (https://xxxx.supabase.co)" />
-      <input id="sbKey" placeholder="Supabase anon key" />
-      <button id="saveCfgBtn" type="button">Guardar conexión</button>
-      <span id="status" class="status">Modo local</span>
-    </section>
+    <details class="config">
+      <summary>Conexión Supabase · <span id="status" class="status">Modo local</span></summary>
+      <div class="config-grid">
+        <input id="sbUrl" placeholder="Supabase URL (https://xxxx.supabase.co)" />
+        <input id="sbKey" placeholder="Supabase anon key" />
+        <button id="saveCfgBtn" type="button">Guardar conexión</button>
+      </div>
+    </details>
 
     <section class="lesson-box">
+      <div class="lesson-toolbar">
+        <select id="lessonSelect" aria-label="Lecciones guardadas">
+          <option value="">— Lecciones guardadas —</option>
+        </select>
+        <button id="saveLessonBtn" type="button">Guardar lección</button>
+        <button id="deleteLessonBtn" type="button">Borrar</button>
+      </div>
       <input id="lessonTitle" placeholder="Título de la lección" />
       <textarea id="lessonText" rows="4" placeholder="Pega aquí un texto en inglés..."></textarea>
       <button id="renderBtn" type="button">Cargar lectura</button>
