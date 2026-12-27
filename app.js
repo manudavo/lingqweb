@@ -216,7 +216,18 @@ el("saveWordBtn").addEventListener("click", async () => {
     updated_at: new Date().toISOString()
   });
 });
+el("newLessonBtn")?.addEventListener("click", () => {
+  forceNewLesson = true;
+  activeWord = null;
 
+  if (el("lessonSelect")) el("lessonSelect").value = "";
+  if (el("lessonTitle")) el("lessonTitle").value = "";
+  if (el("lessonText")) el("lessonText").value = "";
+  if (el("reader")) el("reader").innerHTML = "";
+  if (el("panel")) el("panel").classList.add("hidden");
+
+  el("lessonTitle")?.focus();
+});
 el("speakBtn").addEventListener("click", () => {
   if (!activeWord || !("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(activeWord);
