@@ -44,6 +44,19 @@
 
     <section id="reader" class="reader" aria-live="polite"></section>
 
+    <details class="vocab-box">
+      <summary>Mi Vocabulario (<span id="vocabCount">0</span>)</summary>
+      <div class="vocab-toolbar">
+        <input id="vocabSearch" type="search" placeholder="Buscar palabra o traducción..." />
+        <select id="vocabFilter" aria-label="Filtrar por nivel">
+          <option value="all">Todos los niveles</option>
+          <option value="learning">1–4 Aprendiendo</option>
+          <option value="5">5 Conocida</option>
+        </select>
+      </div>
+      <div id="vocabList" class="vocab-list"></div>
+    </details>
+
     <aside id="panel" class="panel hidden">
       <h2 id="selectedWord">Palabra</h2>
       <label>Nivel (1-4 aprendiendo, 5 conocida)
