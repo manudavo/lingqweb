@@ -4,10 +4,10 @@
   --border: #334155;
   --text: #f8fafc;
   --muted: #94a3b8;
-  --lvl1: #1d4ed8;
-  --lvl2: #b45309;
-  --lvl3: #d97706;
-  --lvl4: #f59e0b;
+  --lvl1: #ea580c;
+  --lvl2: #eab308;
+  --lvl3: #84cc16;
+  --lvl4: #22c55e;
 }
 
 * { box-sizing: border-box; }
