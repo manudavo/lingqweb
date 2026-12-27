@@ -156,11 +156,20 @@ el("importInput").addEventListener("change", async (e) => {
   }
 });
 
+const DEFAULT_CFG = {
+  url: "https://dzqortvxwxazwulwpall.supabase.co",
+  key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR6cW9ydHZ4d3hhend1bHdwYWxsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzODI4OTcsImV4cCI6MjExMzk1ODg5N30.q--fcOSS50Aom98h1DWFJYBntvwwT7bZZb5DVpc5JEA"
+};
+
 const savedCfg = getConfig();
-if (savedCfg) {
-  el("sbUrl").value = savedCfg.url || "";
-  el("sbKey").value = savedCfg.key || "";
+const activeCfg = (savedCfg && savedCfg.url && savedCfg.key) ? savedCfg : DEFAULT_CFG;
+
+if (!savedCfg || !savedCfg.url || !savedCfg.key) {
+  localStorage.setItem(CFG_KEY, JSON.stringify(activeCfg));
 }
+
+el("sbUrl").value = activeCfg.url;
+el("sbKey").value = activeCfg.key;
 el("lessonText").value = "Reading every day builds real vocabulary in context.";
 renderReader(el("lessonText").value);
 syncFromSupabase();
