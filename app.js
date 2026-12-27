@@ -62,6 +62,7 @@ async function syncFromSupabase() {
   const cfg = getConfig();
   if (!cfg?.url || !cfg?.key) {
     setStatus("Modo local (sin Supabase)");
+    renderVocabList();
     return;
   }
   try {
@@ -70,8 +71,10 @@ async function syncFromSupabase() {
     saveLocalWords();
     setStatus(`Sincronizado (${rows.length} palabras)`);
     renderReader(el("lessonText").value);
+    renderVocabList();
   } catch (err) {
     setStatus(`Error Supabase: ${err.message}`);
+    renderVocabList();
   }
 }
 
@@ -79,6 +82,7 @@ async function upsertWord(entry) {
   words[entry.word] = entry;
   saveLocalWords();
   renderReader(el("lessonText").value);
+  renderVocabList();
 
   const cfg = getConfig();
   if (!cfg?.url || !cfg?.key) return;
@@ -87,6 +91,75 @@ async function upsertWord(entry) {
     setStatus("Guardado en Supabase");
   } catch (err) {
     setStatus(`Guardado local; error nube: ${err.message}`);
+  }
+}
+
+async function deleteWord(cleanWord) {
+  delete words[cleanWord];
+  saveLocalWords();
+  renderReader(el("lessonText")?.value || "");
+  renderVocabList();
+
+  if (activeWord === cleanWord) {
+    activeWord = null;
+    el("panel")?.classList.add("hidden");
+  }
+
+  const cfg = getConfig();
+  if (!cfg?.url || !cfg?.key) return;
+  try {
+    await sbRequest(
+      `lingq_words?word=eq.${encodeURIComponent(cleanWord)}`,
+      "DELETE",
+      null,
+      { Prefer: "" }
+    );
+    setStatus(`Sincronizado (${Object.keys(words).length} palabras)`);
+  } catch (err) {
+    setStatus(`Borrado local; error nube: ${err.message}`);
+  }
+}
+
+function renderVocabList() {
+  const listEl = el("vocabList");
+  const countEl = el("vocabCount");
+  if (!listEl) return;
+
+  const query = (el("vocabSearch")?.value || "").trim().toLowerCase();
+  const filter = el("vocabFilter")?.value || "all";
+
+  const entries = Object.values(words)
+    .filter((item) => {
+      const level = Number(item.level ?? 1);
+      if (filter === "5" && level !== 5) return false;
+      if (filter === "learning" && level === 5) return false;
+      if (!query) return true;
+      return (
+        (item.word || "").toLowerCase().includes(query) ||
+        (item.translation || "").toLowerCase().includes(query)
+      );
+    })
+    .sort((a, b) => (a.word || "").localeCompare(b.word || ""));
+
+  if (countEl) countEl.textContent = String(Object.keys(words).length);
+
+  if (entries.length === 0) {
+    listEl.innerHTML = `<p class="muted">No hay palabras que coincidan.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = "";
+  for (const item of entries) {
+    const row = document.createElement("div");
+    row.className = "vocab-row";
+    row.innerHTML = `
+      <button type="button" class="vocab-word lvl-${item.level ?? 1}">${item.word}</button>
+      <span class="vocab-meta">Nv.${item.level ?? 1}${item.translation ? ` · ${item.translation}` : ""}</span>
+      <button type="button" class="vocab-del" title="Borrar palabra">✕</button>
+    `;
+    row.querySelector(".vocab-word").addEventListener("click", () => openPanel(item.word));
+    row.querySelector(".vocab-del").addEventListener("click", () => deleteWord(item.word));
+    listEl.appendChild(row);
   }
 }
 
@@ -230,6 +303,9 @@ el("speakBtn").addEventListener("click", () => {
 
 el("renderBtn").addEventListener("click", () => renderReader(el("lessonText").value));
 
+el("vocabSearch")?.addEventListener("input", renderVocabList);
+el("vocabFilter")?.addEventListener("change", renderVocabList);
+
 el("newLessonBtn")?.addEventListener("click", () => {
   forceNewLesson = true;
   activeWord = null;
@@ -295,5 +371,6 @@ el("sbUrl").value = activeCfg.url;
 el("sbKey").value = activeCfg.key;
 el("lessonText").value = "Reading every day builds real vocabulary in context.";
 renderReader(el("lessonText").value);
+renderVocabList();
 syncFromSupabase();
 fetchLessonsFromSupabase();
