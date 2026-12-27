@@ -213,6 +213,24 @@ function renderLessonSelect(selectedId = "") {
   }
 }
 
+function setLessonAudio(url = "") {
+  const cleanUrl = (url || "").trim();
+  const input = el("lessonAudio");
+  const player = el("lessonAudioPlayer");
+  if (input) input.value = cleanUrl;
+  if (!player) return;
+
+  if (!cleanUrl) {
+    player.removeAttribute("src");
+    player.load();
+    player.classList.add("hidden");
+    return;
+  }
+
+  player.src = cleanUrl;
+  player.classList.remove("hidden");
+}
+
 async function fetchLessonsFromSupabase() {
   renderLessonSelect(el("lessonSelect")?.value || "");
   const cfg = getConfig();
@@ -243,7 +261,8 @@ async function saveCurrentLesson() {
   const id = currentId || `lesson_${Date.now()}`;
   forceNewLesson = false;
 
-  const payload = { id, title, content, audio_url: "" };
+  const audioUrl = (el("lessonAudio")?.value || "").trim();
+  const payload = { id, title, content, audio_url: audioUrl };
 
   const cfg = getConfig();
   if (cfg?.url && cfg?.key) {
@@ -273,6 +292,7 @@ async function deleteSelectedLesson() {
   el("lessonTitle").value = "";
   el("lessonText").value = "";
   el("reader").innerHTML = "";
+  setLessonAudio("");
 }
 
 el("saveCfgBtn").addEventListener("click", async () => {
@@ -306,6 +326,10 @@ el("renderBtn").addEventListener("click", () => renderReader(el("lessonText").va
 el("vocabSearch")?.addEventListener("input", renderVocabList);
 el("vocabFilter")?.addEventListener("change", renderVocabList);
 
+el("lessonAudio")?.addEventListener("change", (e) => {
+  setLessonAudio(e.target.value);
+});
+
 el("newLessonBtn")?.addEventListener("click", () => {
   forceNewLesson = true;
   activeWord = null;
@@ -314,6 +338,7 @@ el("newLessonBtn")?.addEventListener("click", () => {
   if (el("lessonText")) el("lessonText").value = "";
   if (el("reader")) el("reader").innerHTML = "";
   if (el("panel")) el("panel").classList.add("hidden");
+  setLessonAudio("");
   el("lessonTitle")?.focus();
 });
 
@@ -328,9 +353,13 @@ el("deleteLessonBtn")?.addEventListener("click", () => {
 el("lessonSelect")?.addEventListener("change", (e) => {
   forceNewLesson = false;
   const found = lessonsCache.find((x) => x.id === e.target.value);
-  if (!found) return;
+  if (!found) {
+    setLessonAudio("");
+    return;
+  }
   el("lessonTitle").value = found.title || "";
   el("lessonText").value = found.content || "";
+  setLessonAudio(found.audio_url || "");
   renderReader(found.content || "");
 });
 
@@ -353,6 +382,26 @@ el("importInput").addEventListener("change", async (e) => {
       await upsertWord({ ...v, word: k, updated_at: new Date().toISOString() });
     }
   }
+  if (Array.isArray(data?.lessons)) {
+    const cfg = getConfig();
+    for (const item of data.lessons) {
+      if (!item?.id || !item?.content) continue;
+      const payload = {
+        id: String(item.id),
+        title: String(item.title || "Lección sin título"),
+        content: String(item.content),
+        audio_url: String(item.audio_url || "")
+      };
+      if (cfg?.url && cfg?.key) {
+        await sbRequest("lingq_lessons?on_conflict=id", "POST", [payload]);
+      }
+      const idx = lessonsCache.findIndex((x) => x.id === payload.id);
+      if (idx >= 0) lessonsCache[idx] = { ...lessonsCache[idx], ...payload };
+      else lessonsCache.push(payload);
+    }
+    saveLocalLessons();
+    renderLessonSelect(el("lessonSelect")?.value || "");
+  }
 });
 
 const DEFAULT_CFG = {
@@ -370,6 +419,7 @@ if (!savedCfg || !savedCfg.url || !savedCfg.key) {
 el("sbUrl").value = activeCfg.url;
 el("sbKey").value = activeCfg.key;
 el("lessonText").value = "Reading every day builds real vocabulary in context.";
+setLessonAudio("");
 renderReader(el("lessonText").value);
 renderVocabList();
 syncFromSupabase();
