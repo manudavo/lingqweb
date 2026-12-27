@@ -1,7 +1,9 @@
 const LOCAL_KEY = "lingqweb_words_v1";
+const LESSONS_KEY = "lingqweb_lessons_v1";
 const CFG_KEY = "lingqweb_sb_cfg_v1";
 
 let words = loadLocalWords();
+let lessonsCache = loadLocalLessons();
 let activeWord = null;
 
 const el = (id) => document.getElementById(id);
@@ -15,6 +17,15 @@ function saveLocalWords() {
   localStorage.setItem(LOCAL_KEY, JSON.stringify(words));
 }
 
+function loadLocalLessons() {
+  try { return JSON.parse(localStorage.getItem(LESSONS_KEY) || "[]"); }
+  catch { return []; }
+}
+
+function saveLocalLessons() {
+  localStorage.setItem(LESSONS_KEY, JSON.stringify(lessonsCache));
+}
+
 function getConfig() {
   try { return JSON.parse(localStorage.getItem(CFG_KEY) || "null"); }
   catch { return null; }
@@ -24,21 +35,26 @@ function setStatus(msg) {
   el("status").textContent = msg;
 }
 
-async function sbRequest(path, method = "GET", body = null) {
+async function sbRequest(path, method = "GET", body = null, extraHeaders = {}) {
   const cfg = getConfig();
   if (!cfg?.url || !cfg?.key) return null;
+  const headers = {
+    apikey: cfg.key,
+    Authorization: `Bearer ${cfg.key}`,
+    "Content-Type": "application/json",
+    Prefer: "resolution=merge-duplicates,return=representation",
+    ...extraHeaders
+  };
+  if (headers.Prefer === "") delete headers.Prefer;
+
   const res = await fetch(`${cfg.url.replace(/\/+$/, "")}/rest/v1/${path}`, {
     method,
-    headers: {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
-      "Content-Type": "application/json",
-      Prefer: "resolution=merge-duplicates,return=representation"
-    },
+    headers,
     body: body ? JSON.stringify(body) : null
   });
   if (!res.ok) throw new Error(`Supabase ${res.status}`);
-  return method === "GET" ? res.json() : res.json();
+  if (method === "DELETE" || res.status === 204) return null;
+  return res.json();
 }
 
 async function syncFromSupabase() {
@@ -110,11 +126,84 @@ function openPanel(cleanWord) {
   el("panel").classList.remove("hidden");
 }
 
+function renderLessonSelect(selectedId = "") {
+  const sel = el("lessonSelect");
+  if (!sel) return;
+  sel.innerHTML = `<option value="">— Lecciones guardadas —</option>`;
+  for (const item of lessonsCache) {
+    const opt = document.createElement("option");
+    opt.value = item.id;
+    opt.textContent = item.title || "(Sin título)";
+    if (item.id === selectedId) opt.selected = true;
+    sel.appendChild(opt);
+  }
+}
+
+async function fetchLessonsFromSupabase() {
+  renderLessonSelect(el("lessonSelect")?.value || "");
+  const cfg = getConfig();
+  if (!cfg?.url || !cfg?.key) return;
+  try {
+    const rows = await sbRequest(
+      "lingq_lessons?select=id,title,content,audio_url,created_at&order=created_at.desc",
+      "GET",
+      null,
+      { Prefer: "" }
+    );
+    if (Array.isArray(rows)) {
+      lessonsCache = rows;
+      saveLocalLessons();
+      renderLessonSelect(el("lessonSelect")?.value || "");
+    }
+  } catch (err) {
+    console.warn("No se pudieron cargar lecciones de Supabase:", err);
+  }
+}
+
+async function saveCurrentLesson() {
+  const title = (el("lessonTitle")?.value || "").trim() || "Lección sin título";
+  const content = (el("lessonText")?.value || "").trim();
+  if (!content) return;
+
+  const currentId = el("lessonSelect")?.value || "";
+  const id = currentId || `lesson_${Date.now()}`;
+  const payload = { id, title, content, audio_url: "" };
+
+  const cfg = getConfig();
+  if (cfg?.url && cfg?.key) {
+    await sbRequest("lingq_lessons?on_conflict=id", "POST", [payload]);
+  }
+
+  const idx = lessonsCache.findIndex((x) => x.id === id);
+  if (idx >= 0) lessonsCache[idx] = { ...lessonsCache[idx], ...payload };
+  else lessonsCache.unshift(payload);
+
+  saveLocalLessons();
+  renderLessonSelect(id);
+}
+
+async function deleteSelectedLesson() {
+  const id = el("lessonSelect")?.value || "";
+  if (!id) return;
+
+  const cfg = getConfig();
+  if (cfg?.url && cfg?.key) {
+    await sbRequest(`lingq_lessons?id=eq.${encodeURIComponent(id)}`, "DELETE", null, { Prefer: "" });
+  }
+
+  lessonsCache = lessonsCache.filter((x) => x.id !== id);
+  saveLocalLessons();
+  renderLessonSelect("");
+  el("lessonTitle").value = "";
+  el("lessonText").value = "";
+}
+
 el("saveCfgBtn").addEventListener("click", async () => {
   const url = el("sbUrl").value.trim();
   const key = el("sbKey").value.trim();
   localStorage.setItem(CFG_KEY, JSON.stringify({ url, key }));
   await syncFromSupabase();
+  await fetchLessonsFromSupabase();
 });
 
 el("saveWordBtn").addEventListener("click", async () => {
@@ -137,8 +226,26 @@ el("speakBtn").addEventListener("click", () => {
 
 el("renderBtn").addEventListener("click", () => renderReader(el("lessonText").value));
 
+el("saveLessonBtn")?.addEventListener("click", () => {
+  saveCurrentLesson().catch((e) => alert("Error al guardar lección: " + e.message));
+});
+
+el("deleteLessonBtn")?.addEventListener("click", () => {
+  deleteSelectedLesson().catch((e) => alert("Error al borrar lección: " + e.message));
+});
+
+el("lessonSelect")?.addEventListener("change", (e) => {
+  const found = lessonsCache.find((x) => x.id === e.target.value);
+  if (!found) return;
+  el("lessonTitle").value = found.title || "";
+  el("lessonText").value = found.content || "";
+  renderReader(found.content || "");
+});
+
 el("exportBtn").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify({ words }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ words, lessons: lessonsCache }, null, 2)], {
+    type: "application/json"
+  });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "lingqweb-backup.json";
@@ -173,3 +280,4 @@ el("sbKey").value = activeCfg.key;
 el("lessonText").value = "Reading every day builds real vocabulary in context.";
 renderReader(el("lessonText").value);
 syncFromSupabase();
+fetchLessonsFromSupabase();
